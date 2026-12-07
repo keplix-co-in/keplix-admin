@@ -4,6 +4,8 @@ import DashboardView from '../components/views/DashboardView';
 import { ToastProvider } from '../components/ui/toast.jsx';
 import FinanceView from '../components/views/FinanceView';
 import VendorsView from '../components/views/VendorsView';
+import VendorApprovalsView from '../components/views/VendorApprovalsView';
+import VendorReviewPage from '../components/views/VendorReviewPage';
 import BookingsView from '../components/views/BookingsView';
 import AnalyticsView from '../components/views/AnalyticsView';
 import UsersView from '../components/views/UsersView';
@@ -144,6 +146,8 @@ export default function KeplixAdmin() {
             <Route path="/dashboard" element={<DashboardView />} />
             <Route path="/finance" element={<FinanceView />} />
             <Route path="/vendors" element={<VendorsView filter={vendorFilter} setFilter={setVendorFilter} />} />
+            <Route path="/vendors/:id/review" element={<VendorReviewPage />} />
+            <Route path="/vendor-approvals" element={<VendorApprovalsView />} />
             <Route path="/bookings" element={<BookingsView filter={bookingFilter} setFilter={setBookingFilter} />} />
             <Route path="/walkins" element={<WalkInJobsView />} />
             <Route path="/health-components" element={<HealthComponentsView />} />

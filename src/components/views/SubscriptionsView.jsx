@@ -10,6 +10,9 @@ import ErrorState from '../ui/ErrorState.jsx';
 import EmptyState from '../ui/EmptyState.jsx';
 import Spinner from '../ui/Spinner.jsx';
 import Modal from '../ui/Modal.jsx';
+import UpiPendingPanel from './subscriptions/UpiPendingPanel.jsx';
+import RefundRequestsPanel from './subscriptions/RefundRequestsPanel.jsx';
+import { formatInr } from './subscriptions/shared.js';
 import { useToast } from '../ui/toastContext.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 
@@ -30,8 +33,6 @@ const inputClass =
 
 const formatDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-const formatInr = (v) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(v) || 0);
 const errMessage = (err, fallback) =>
   err?.code === 'SESSION_EXPIRED' ? 'Your session has expired. Please log in again.' : fallback;
 
@@ -65,20 +66,18 @@ function PlanCard({ plan, canEdit, onSaved }) {
   const toast = useToast();
   const name = plan.name || plan.code;
   const [monthly, setMonthly] = useState(String(plan.monthly_price ?? ''));
-  const [yearly, setYearly] = useState(String(plan.yearly_price ?? ''));
   const [features, setFeatures] = useState((plan.features || []).join('\n'));
   const [active, setActive] = useState(!!plan.is_active);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     const m = Number(monthly);
-    const y = Number(yearly);
     const list = features.split('\n').map((f) => f.trim()).filter(Boolean);
-    if (monthly === '' || yearly === '' || !(m >= 0) || !(y >= 0)) return toast.error('Prices must be 0 or more.');
+    if (monthly === '' || !(m >= 0)) return toast.error('Prices must be 0 or more.');
     if (list.length > 10) return toast.error('At most 10 features.');
     setSaving(true);
     try {
-      await updateSubscriptionPlan(plan.code, { monthly_price: m, yearly_price: y, features: list, is_active: active });
+      await updateSubscriptionPlan(plan.code, { monthly_price: m, features: list, is_active: active });
       toast.success(`${name} saved.`);
       onSaved();
     } catch (err) {
@@ -94,8 +93,6 @@ function PlanCard({ plan, canEdit, onSaved }) {
       <div className="font-syne text-base font-bold">{name}</div>
       <label className="text-xs font-semibold text-white/60" htmlFor={`${id}-monthly`}>Monthly price ({name})</label>
       <input id={`${id}-monthly`} className={inputClass} type="number" min="0" disabled={!canEdit} value={monthly} onChange={(e) => setMonthly(e.target.value)} />
-      <label className="text-xs font-semibold text-white/60" htmlFor={`${id}-yearly`}>Yearly price ({name})</label>
-      <input id={`${id}-yearly`} className={inputClass} type="number" min="0" disabled={!canEdit} value={yearly} onChange={(e) => setYearly(e.target.value)} />
       <label className="text-xs font-semibold text-white/60" htmlFor={`${id}-features`}>Features, one per line, max 10 ({name})</label>
       <textarea id={`${id}-features`} rows={5} className={inputClass} disabled={!canEdit} value={features} onChange={(e) => setFeatures(e.target.value)} />
       <label className="flex items-center gap-2 text-sm text-white/80">
@@ -108,7 +105,9 @@ function PlanCard({ plan, canEdit, onSaved }) {
 }
 
 function PlansTab() {
-  const { rows, loading, error, load } = useList(getSubscriptionPlans, []);
+  const { rows: allRows, loading, error, load } = useList(getSubscriptionPlans, []);
+  // One plan only (Keplix Partner, code gold, monthly). Legacy silver/platinum rows are not shown.
+  const rows = allRows.filter((p) => p.code === 'gold');
   const canEdit = isSuperAdmin();
   if (loading) return <Spinner />;
   if (error) return <ErrorState message={error} onRetry={load} />;
@@ -120,7 +119,7 @@ function PlansTab() {
           Only a super admin can edit plans. You can view them here.
         </div>
       )}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 max-w-md gap-4">
         {rows.map((p) => <PlanCard key={p.code} plan={p} canEdit={canEdit} onSaved={load} />)}
       </div>
     </>
@@ -179,10 +178,10 @@ const normVendor = (r) => ({
   ends_at: r.ends_at,
 });
 
-function VendorsTab() {
+function VendorsTab({ refreshKey = 0 }) {
   const [status, setStatus] = useState('');
   const [extending, setExtending] = useState(null);
-  const { rows, loading, error, load } = useList(() => getSubscriptionVendors({ status }), [status]);
+  const { rows, loading, error, load } = useList(() => getSubscriptionVendors({ status }), [status, refreshKey]);
   const canEdit = isSuperAdmin();
   return (
     <>
@@ -224,8 +223,8 @@ function VendorsTab() {
   );
 }
 
-function PaymentsTab() {
-  const { rows, loading, error, load } = useList(getSubscriptionPayments, []);
+function PaymentsTab({ refreshKey = 0 }) {
+  const { rows, loading, error, load } = useList(getSubscriptionPayments, [refreshKey]);
   if (loading) return <Spinner />;
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!rows.length) return <EmptyState title="No subscription payments yet" />;
@@ -235,7 +234,8 @@ function PaymentsTab() {
         <TableHeader>
           <TableRow>
             <TableHead>Garage</TableHead><TableHead>Plan</TableHead><TableHead>Period</TableHead>
-            <TableHead>Amount</TableHead><TableHead>Status</TableHead><TableHead>Paid</TableHead>
+            <TableHead>Amount</TableHead><TableHead>Method</TableHead><TableHead>UTR</TableHead>
+            <TableHead>Status</TableHead><TableHead>Refund</TableHead><TableHead>Paid</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -245,7 +245,10 @@ function PaymentsTab() {
               <TableCell>{p.plan_code}</TableCell>
               <TableCell>{p.period}</TableCell>
               <TableCell>{formatInr(p.amount)}</TableCell>
+              <TableCell>{p.method ?? '—'}</TableCell>
+              <TableCell className="font-mono">{p.utr || '—'}</TableCell>
               <TableCell>{p.status}</TableCell>
+              <TableCell>{p.refund_status ? `${p.refund_status}${p.refund_amount != null ? ` (${formatInr(p.refund_amount)})` : ''}` : '—'}</TableCell>
               <TableCell>{formatDate(p.paid_at)}</TableCell>
             </TableRow>
           ))}
@@ -257,8 +260,14 @@ function PaymentsTab() {
 
 export default function SubscriptionsView() {
   const [tab, setTab] = useState('plans');
+  // Bumped after an approve/reject/refund in the panels above so the open tab reloads (review 2026-12-05).
+  const [refreshKey, setRefreshKey] = useState(0);
+  const bump = useCallback(() => setRefreshKey((k) => k + 1), []);
   return (
     <div className="animate-[fadeInUp_0.3s_ease_forwards]">
+      {/* Owner decision 2026-12-05: direct UPI, no gateway; the owner checks the bank statement. */}
+      <UpiPendingPanel onChanged={bump} />
+      <RefundRequestsPanel onChanged={bump} />
       <div className="flex gap-2 mb-5" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
@@ -268,8 +277,8 @@ export default function SubscriptionsView() {
         ))}
       </div>
       {tab === 'plans' && <PlansTab />}
-      {tab === 'vendors' && <VendorsTab />}
-      {tab === 'payments' && <PaymentsTab />}
+      {tab === 'vendors' && <VendorsTab refreshKey={refreshKey} />}
+      {tab === 'payments' && <PaymentsTab refreshKey={refreshKey} />}
     </div>
   );
 }

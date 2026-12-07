@@ -5,7 +5,7 @@ import SubscriptionsView from '../components/views/SubscriptionsView.jsx';
 import { ToastProvider } from '../components/ui/toast.jsx';
 import {
   getSubscriptionPlans, updateSubscriptionPlan, getSubscriptionVendors,
-  extendSubscription, getSubscriptionPayments,
+  extendSubscription, getSubscriptionPayments, listPendingUpi, listSubscriptionRefunds,
 } from '../services/subscriptionsApi.js';
 
 vi.mock('../services/supabaseClient.js', () => ({
@@ -17,10 +17,16 @@ vi.mock('../services/subscriptionsApi.js', () => ({
   getSubscriptionVendors: vi.fn(),
   extendSubscription: vi.fn(),
   getSubscriptionPayments: vi.fn(),
+  listPendingUpi: vi.fn(),
+  approveUpiPayment: vi.fn(),
+  rejectUpiPayment: vi.fn(),
+  listSubscriptionRefunds: vi.fn(),
+  markRefunded: vi.fn(),
+  declineRefund: vi.fn(),
 }));
 
 const plans = [
-  { code: 'gold', name: 'Gold', monthly_price: 999, yearly_price: 9990, features: ['A'], is_active: true },
+  { code: 'gold', name: 'Gold', monthly_price: 999, features: ['A'], is_active: true },
 ];
 // Field names exactly as keplix-backend/controllers/Admin/subscriptionController.js returns them.
 const backendVendor = {
@@ -37,6 +43,8 @@ beforeEach(() => {
   getSubscriptionPlans.mockResolvedValue(plans);
   getSubscriptionVendors.mockResolvedValue([backendVendor]);
   getSubscriptionPayments.mockResolvedValue([]);
+  listPendingUpi.mockResolvedValue([]);
+  listSubscriptionRefunds.mockResolvedValue([]);
 });
 
 const setField = async (el, value) => {
@@ -55,12 +63,11 @@ describe('Plan price validation', () => {
     expect(updateSubscriptionPlan).not.toHaveBeenCalled();
   });
 
-  it('rejects a negative yearly price', async () => {
+  it('has no yearly price field', async () => {
     asRole('super_admin');
     renderView();
-    await setField(await screen.findByLabelText(/Yearly price/), '-1');
-    await save();
-    expect(updateSubscriptionPlan).not.toHaveBeenCalled();
+    await screen.findByLabelText(/Monthly price/);
+    expect(screen.queryByLabelText(/Yearly price/)).toBeNull();
   });
 
   it('letters in the number box never reach the API', async () => {
@@ -178,13 +185,13 @@ describe('Payments tab with backend row shape', () => {
   it('renders vendor_name and amount', async () => {
     asRole('admin');
     getSubscriptionPayments.mockResolvedValue([
-      { id: 1, vendor_id: 7, vendor_name: 'Raj Motors', plan_code: 'gold', period: 'yearly', amount: 9990, status: 'paid',
+      { id: 1, vendor_id: 7, vendor_name: 'Raj Motors', plan_code: 'gold', period: 'monthly', amount: 999, status: 'paid',
         razorpay_order_id: 'o', razorpay_payment_id: 'p', paid_at: '2026-11-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z' },
     ]);
     renderView();
     await userEvent.click(await screen.findByRole('tab', { name: 'Payments' }));
     expect(await screen.findByText('Raj Motors')).toBeInTheDocument();
-    expect(screen.getByText('₹9,990')).toBeInTheDocument();
+    expect(screen.getByText('₹999')).toBeInTheDocument();
   });
 
   it('error state', async () => {

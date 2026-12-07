@@ -5,7 +5,7 @@ import SubscriptionsView from '../components/views/SubscriptionsView.jsx';
 import { ToastProvider } from '../components/ui/toast.jsx';
 import {
   getSubscriptionPlans, updateSubscriptionPlan, getSubscriptionVendors,
-  extendSubscription, getSubscriptionPayments,
+  extendSubscription, getSubscriptionPayments, listPendingUpi, listSubscriptionRefunds,
 } from '../services/subscriptionsApi.js';
 import { authFetch } from '../services/authApi.js';
 
@@ -18,16 +18,24 @@ vi.mock('../services/subscriptionsApi.js', () => ({
   getSubscriptionVendors: vi.fn(),
   extendSubscription: vi.fn(),
   getSubscriptionPayments: vi.fn(),
+  listPendingUpi: vi.fn().mockResolvedValue([]),
+  approveUpiPayment: vi.fn(),
+  rejectUpiPayment: vi.fn(),
+  listSubscriptionRefunds: vi.fn().mockResolvedValue([]),
+  markRefunded: vi.fn(),
+  declineRefund: vi.fn(),
 }));
 
 const plans = [
-  { code: 'gold', name: 'Gold', monthly_price: 999, yearly_price: 9990, features: ['A', 'B'], is_active: true },
+  { code: 'gold', name: 'Gold', monthly_price: 999, features: ['A', 'B'], is_active: true },
 ];
 const asRole = (role) => localStorage.setItem('adminUser', JSON.stringify({ id: 1, role }));
 const renderView = () => render(<ToastProvider><SubscriptionsView /></ToastProvider>);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listPendingUpi.mockResolvedValue([]);
+  listSubscriptionRefunds.mockResolvedValue([]);
   localStorage.clear();
   localStorage.setItem('adminToken', 'tok');
   getSubscriptionPlans.mockResolvedValue(plans);
@@ -50,7 +58,7 @@ describe('Plans tab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save Gold' }));
     await waitFor(() =>
       expect(updateSubscriptionPlan).toHaveBeenCalledWith('gold', {
-        monthly_price: 1099, yearly_price: 9990, features: ['A', 'B'], is_active: true,
+        monthly_price: 1099, features: ['A', 'B'], is_active: true,
       }));
   });
 

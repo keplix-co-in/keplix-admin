@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import SubscriptionPaymentSettings from './SubscriptionPaymentSettings.jsx';
+import ConfirmDialog from '../../ui/ConfirmDialog.jsx';
 import { getPlatformSettings, updatePlatformSettings } from '../../../services/platformSettingsApi';
 
 /**
@@ -21,7 +23,11 @@ import { getPlatformSettings, updatePlatformSettings } from '../../../services/p
  * Split out of SettingsView.jsx (which had grown to 500+ lines across five
  * unrelated tabs) -- see GeneralTab.jsx's comment for the rest of the split.
  */
+// L-05: the backend caps the rate at the same value; keep both in step.
+export const MAX_FEE_PERCENT = 30;
+
 export default function CommissionSettings() {
+  const [pendingPercent, setPendingPercent] = useState(null);
   const [settings, setSettings] = useState(null);
   const [percentInput, setPercentInput] = useState('');
   const [loading, setLoading] = useState(true);
@@ -60,12 +66,21 @@ export default function CommissionSettings() {
 
   const handleRateSave = () => {
     const percent = Number(percentInput);
-    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
-      setError('Enter a commission between 0 and 100 percent.');
+    // L-05: was 0-100, so one typo could set a 100% fee. Capped at 30 and
+    // confirmed below before it is saved.
+    if (!Number.isFinite(percent) || percent < 0 || percent > MAX_FEE_PERCENT) {
+      setError(`Enter a platform fee between 0 and ${MAX_FEE_PERCENT} percent.`);
       return;
     }
-    // Stored 0-1; the backend validator rejects anything outside that.
-    persist({ platformFeePercentage: percent / 100 });
+    setError('');
+    setPendingPercent(percent);
+  };
+
+  const confirmRateSave = async () => {
+    const percent = pendingPercent;
+    setPendingPercent(null);
+    // Stored 0-1.
+    await persist({ platformFeePercentage: percent / 100 });
   };
 
   if (loading) return <p className="text-sm text-white/40">Loading…</p>;
@@ -81,23 +96,26 @@ export default function CommissionSettings() {
       <div>
         <h3 className="text-lg font-syne font-bold text-white mb-1">Platform Commission</h3>
         <p className="text-xs text-white/40 mb-5">
-          Legacy: the share Keplix kept from old online booking payments. Customers now
-          pay the garage directly, so this no longer applies to new bookings.
+          The platform fee Keplix adds on top of the garage&apos;s listed service price on
+          new online payments. Vendors separately pay the monthly subscription after
+          their free trial; that is managed under Subscriptions, not here.
         </p>
       </div>
 
       <div className="rounded-xl border border-[rgba(255,153,68,0.25)] bg-[rgba(255,153,68,0.06)] p-4">
-        <p className="text-xs text-[#ff9944] font-semibold mb-1">What switching this off does</p>
+        <p className="text-xs text-[#ff9944] font-semibold mb-1">How the fee works (fee on top)</p>
         <p className="text-xs text-white/70 leading-relaxed">
-          The customer is always charged the vendor&apos;s listed service price; the
-          commission is taken out of that, not added on top. So turning this OFF does
-          not make anything cheaper for customers — it means the vendor receives 100%
-          of what the customer paid, and Keplix earns nothing on those bookings.
+          {/* L-19: copy used to say the fee is carved out of the price and that
+              the setting no longer applies; payments are now recorded as
+              fee-on-top (price + fee), with the vendor receiving the full price. */}
+          The customer pays the vendor&apos;s listed service price <strong className="text-white/90">plus</strong> the
+          platform fee; the vendor receives the full listed price. Turning this OFF
+          removes the fee line for customers and Keplix earns nothing on those bookings.
           <br />
           <br />
           Changes apply to <strong className="text-white/90">new payments only</strong>.
-          Bookings already paid for keep the split they were recorded with, so money
-          already promised to a vendor cannot change.
+          Bookings already paid keep the split they were recorded with (older ones had
+          the fee deducted from the vendor&apos;s share).
         </p>
       </div>
 
@@ -129,7 +147,7 @@ export default function CommissionSettings() {
             id="commission-rate"
             type="number"
             min="0"
-            max="100"
+            max={MAX_FEE_PERCENT}
             step="0.5"
             value={percentInput}
             disabled={saving}
@@ -152,6 +170,17 @@ export default function CommissionSettings() {
         )}
       </div>
 
+      {pendingPercent !== null && (
+        <ConfirmDialog
+          title="Change platform fee?"
+          message={`Set the platform fee to ${pendingPercent}% for all new payments? Customers will pay this on top of the service price.`}
+          confirmLabel="Save fee"
+          danger
+          onConfirm={confirmRateSave}
+          onCancel={() => setPendingPercent(null)}
+        />
+      )}
+
       {error && (
         <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-sm text-red-300">
           {error}
@@ -162,6 +191,11 @@ export default function CommissionSettings() {
           Saved.
         </div>
       )}
+
+      {/* Owner decision 2026-12-05: subscription payments card (direct UPI vs Razorpay). */}
+      <div className="border-t border-white/5 pt-6">
+        <SubscriptionPaymentSettings />
+      </div>
     </div>
   );
 }

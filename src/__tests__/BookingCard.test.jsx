@@ -3,7 +3,7 @@
  * booking, the resolve-dispute flow, and the refund hand-off that follows it.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../services/bookingsApi', () => ({
@@ -12,7 +12,7 @@ vi.mock('../services/bookingsApi', () => ({
   cancelNoShowBooking: vi.fn(),
 }));
 
-import { resolveDispute, cancelNoShowBooking } from '../services/bookingsApi';
+import { resolveDispute, cancelNoShowBooking, forceCompleteBooking } from '../services/bookingsApi';
 import BookingCard from '../components/Cards/BookingCard.jsx';
 
 const base = {
@@ -150,30 +150,49 @@ describe('BookingCard', () => {
     const user = userEvent.setup({ delay: null });
     const onChanged = vi.fn();
     const onClose = vi.fn();
-    vi.spyOn(window, 'prompt').mockReturnValue('  vendor never arrived ');
     cancelNoShowBooking.mockResolvedValue({ booking: { id: 42, status: 'cancelled' }, payout: 'not_applicable', refund: { code: 'REFUND_ISSUED', refunded: true } });
     renderCard({ ...base, status: 'in_progress', payment: paid }, { onChanged, onClose });
 
     await user.click(noShowBtn());
-    expect(cancelNoShowBooking).toHaveBeenCalledWith(42, 'vendor never arrived');
+    await user.type(screen.getByLabelText(/Reason/), '  vendor never arrived ');
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    await waitFor(() => expect(cancelNoShowBooking).toHaveBeenCalledWith(42, 'vendor never arrived'));
     expect(onChanged).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('does nothing when the no-show prompt is dismissed', async () => {
+  it('does nothing when the no-show dialog is cancelled or reason empty (L-12)', async () => {
     const user = userEvent.setup({ delay: null });
-    vi.spyOn(window, 'prompt').mockReturnValue(null);
+    const promptSpy = vi.spyOn(window, 'prompt');
     renderCard({ ...base, status: 'in_progress', payment: paid });
     await user.click(noShowBtn());
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    expect(await screen.findByText('A reason is required.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Reason/)).toHaveAttribute('maxlength', '500');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(promptSpy).not.toHaveBeenCalled();
     expect(cancelNoShowBooking).not.toHaveBeenCalled();
   });
 
   it('shows the server error when the no-show cancel fails', async () => {
     const user = userEvent.setup({ delay: null });
-    vi.spyOn(window, 'prompt').mockReturnValue('vendor never arrived');
     cancelNoShowBooking.mockRejectedValue(new Error('Only in_progress bookings can be cancelled'));
     renderCard({ ...base, status: 'in_progress', payment: paid });
     await user.click(noShowBtn());
+    await user.type(screen.getByLabelText(/Reason/), 'vendor never arrived');
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
     expect(await screen.findByText(/Only in_progress bookings/)).toBeInTheDocument();
+  });
+
+  it('force-complete asks for a reason in a dialog, not window.prompt (L-12)', async () => {
+    const user = userEvent.setup({ delay: null });
+    const promptSpy = vi.spyOn(window, 'prompt');
+    forceCompleteBooking.mockResolvedValue({});
+    renderCard({ ...base, status: 'in_progress', payment: paid });
+    await user.click(screen.getByRole('button', { name: /^Force Complete/ }));
+    await user.type(screen.getByLabelText(/Reason/), 'stuck job');
+    await user.click(screen.getByRole('button', { name: 'Force complete' }));
+    await waitFor(() => expect(forceCompleteBooking).toHaveBeenCalledWith(42, 'stuck job'));
+    expect(promptSpy).not.toHaveBeenCalled();
   });
 });

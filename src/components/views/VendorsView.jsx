@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { vendorStatusConfig } from "../../data/config";
 import { getVendors } from "../../services/vendorsApi";
-import { isSuperAdmin } from "../../services/authApi";
-import VendorReviewModal from "./VendorReviewModal.jsx";
+import { useNavigate } from "react-router-dom";
 import { Icon } from "../ui/Icon";
 import VendorCard from "../Cards/VendorCard";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
@@ -22,8 +21,7 @@ const keyMap = {
 export default function VendorsView({ filter, setFilter }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVendor, setSelectedVendor] = useState(null);
-  const [reviewing, setReviewing] = useState(null);
-  const canApprove = isSuperAdmin();
+  const navigate = useNavigate();
 
   const filters = ["All", "Active", "Pending", "Suspended", "Uninstalled"];
 
@@ -177,7 +175,7 @@ export default function VendorsView({ filter, setFilter }) {
                             gets the decision buttons. */}
                         <button
                           type="button"
-                          onClick={() => setReviewing(v)}
+                          onClick={() => navigate(`/vendors/${v.id}/review`)}
                           aria-label={`Review ${v.name}`}
                           className="py-1.5 px-3 rounded-lg text-[11px] font-semibold font-sans bg-white/10 text-white border border-white/10 cursor-pointer hover:bg-white/15"
                         >
@@ -214,15 +212,6 @@ export default function VendorsView({ filter, setFilter }) {
             Next
           </button>
         </div>
-      )}
-
-      {reviewing && (
-        <VendorReviewModal
-          vendor={reviewing}
-          canDecide={canApprove}
-          onClose={() => setReviewing(null)}
-          onChanged={() => { setReviewing(null); fetchVendors(); }}
-        />
       )}
 
       {selectedVendor && <VendorCard vendor={selectedVendor} onClose={() => setSelectedVendor(null)} />}

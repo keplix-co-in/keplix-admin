@@ -10,6 +10,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../services/vendorsApi', () => ({
   getVendors: vi.fn(),
@@ -100,7 +101,8 @@ afterEach(() => {
 const renderView = async (ui) => {
   let result;
   await act(async () => {
-    result = render(ui);
+    // VendorsView navigates to the review page, so views render inside a router.
+    result = render(<MemoryRouter>{ui}</MemoryRouter>);
   });
   // let any chained promises settle
   await act(async () => {

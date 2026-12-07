@@ -105,7 +105,27 @@ export const getVendorDetail = async (id) => {
   return body.data || body;
 };
 
+/**
+ * GET /admin/vendors/approvals -- server-filtered, newest-first approvals list.
+ * `params` keys: status, from, to, city, onboarding, q, page, limit; empty
+ * values are dropped. Returns { data, meta }.
+ */
+export const getVendorApprovals = async (params = {}) => {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v).trim());
+  });
+  const response = await authFetch(`${API_URL}/admin/vendors/approvals?${qs}`, { method: 'GET' });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.message || `Failed to load vendor approvals (${response.status})`);
+  }
+  const body = await response.json();
+  return { data: body.data || [], meta: body.meta || { page: 1, limit: 20, total: 0, totalPages: 1 } };
+};
+
 export default {
+  getVendorApprovals,
   getVendorDetail,
   getVendorMetrics,
   getVendors,

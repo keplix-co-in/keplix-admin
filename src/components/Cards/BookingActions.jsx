@@ -4,6 +4,7 @@ import { useToast } from '../ui/toastContext.js';
 import { forceCompleteBooking, cancelNoShowBooking } from '../../services/bookingsApi';
 import { formatINR } from '../../utils/format.js';
 import { isSuperAdmin } from '../../services/authApi.js';
+import ReasonConfirmDialog from '../ui/ReasonConfirmDialog.jsx';
 import RefundModal from '../views/finance/RefundModal.jsx';
 import ResolveDisputeModal from './ResolveDisputeModal.jsx';
 
@@ -63,20 +64,15 @@ export default function BookingActions({ booking, status, onStatusChange, onChan
   const [noShowing, setNoShowing] = useState(false);
   const [noShowError, setNoShowError] = useState('');
 
-  const handleNoShow = async () => {
-    // Same window.prompt convention as force-complete above.
-    const reason = window.prompt(
-      'Cancel this booking as a vendor no-show? The customer gets a FULL refund and a pending vendor payout is voided. Enter a reason for the audit log:',
-    );
-    if (reason === null) return;
-    if (!reason.trim()) {
-      setNoShowError('A reason is required.');
-      return;
-    }
+  // L-12: window.prompt replaced by ReasonConfirmDialog (required reason,
+  // max 500 chars). `confirm` is null | 'noShow' | 'force'.
+  const [confirm, setConfirm] = useState(null);
+
+  const handleNoShow = async (reason) => {
     setNoShowing(true);
     setNoShowError('');
     try {
-      const result = await cancelNoShowBooking(booking.id, reason.trim());
+      const result = await cancelNoShowBooking(booking.id, reason);
       const refundCode = result?.refund?.code;
       if (refundCode === 'REFUND_FAILED') {
         toast.error(`Booking ${booking.id} cancelled, but the refund FAILED. Retry it from Finance.`);
@@ -87,32 +83,22 @@ export default function BookingActions({ booking, status, onStatusChange, onChan
       onClose();
     } catch (err) {
       setNoShowError(err.message || 'Failed to cancel this booking as no-show.');
+      setConfirm(null);
     } finally {
       setNoShowing(false);
     }
   };
 
-  const handleForceComplete = async () => {
-    // window.prompt/confirm match this app's existing convention (see
-    // BlogsView.jsx's delete confirmation) rather than a full dialog
-    // component. This is a rare admin escape hatch, not everyday UI.
-    const reason = window.prompt(
-      'Force-completing bypasses the mandatory health-sheet check. This does NOT release escrow by itself. Enter a reason for the audit log:',
-    );
-    if (reason === null) return; // cancelled
-    if (!reason.trim()) {
-      setForceError('A reason is required.');
-      return;
-    }
-
+  const handleForceComplete = async (reason) => {
     setForcing(true);
     setForceError('');
     try {
-      await forceCompleteBooking(booking.id, reason.trim());
+      await forceCompleteBooking(booking.id, reason);
       onChanged?.();
       onClose();
     } catch (err) {
       setForceError(err.message || 'Failed to force-complete this booking.');
+      setConfirm(null);
     } finally {
       setForcing(false);
     }
@@ -164,7 +150,7 @@ export default function BookingActions({ booking, status, onStatusChange, onChan
       {canNoShow && (
         <>
           {noShowError && <p className="text-xs text-red-300">{noShowError}</p>}
-          <Button variant="danger" size="sm" className="w-full" onClick={handleNoShow} disabled={noShowing}>
+          <Button variant="danger" size="sm" className="w-full" onClick={() => setConfirm('noShow')} disabled={noShowing}>
             {noShowing ? 'Cancelling…' : 'Cancel (no-show)'}
           </Button>
         </>
@@ -174,13 +160,35 @@ export default function BookingActions({ booking, status, onStatusChange, onChan
         <>
           {forceError && <p className="text-xs text-red-300">{forceError}</p>}
           <button
-            onClick={handleForceComplete}
+            onClick={() => setConfirm('force')}
             disabled={forcing}
             className="w-full py-2.5 rounded-lg text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 disabled:opacity-50 transition-colors"
           >
             {forcing ? 'Force-completing…' : 'Force Complete (bypass health-sheet check)'}
           </button>
         </>
+      )}
+
+      {confirm === 'noShow' && (
+        <ReasonConfirmDialog
+          title="Cancel as vendor no-show?"
+          message="The customer gets a FULL refund and a pending vendor payout is voided."
+          confirmLabel="Cancel booking"
+          loading={noShowing}
+          onConfirm={handleNoShow}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
+
+      {confirm === 'force' && (
+        <ReasonConfirmDialog
+          title="Force-complete booking?"
+          message="Force-completing bypasses the mandatory health-sheet check. This does NOT release escrow by itself."
+          confirmLabel="Force complete"
+          loading={forcing}
+          onConfirm={handleForceComplete}
+          onCancel={() => setConfirm(null)}
+        />
       )}
 
       {dialog === 'resolve' && (
