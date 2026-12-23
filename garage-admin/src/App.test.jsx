@@ -55,7 +55,7 @@ test('a plan change needs a reason and a yes, and sends the plan it was made fro
   expect(f.getByRole('button', { name: 'Change the plan' })).toBeDisabled()
   await userEvent.type(f.getByLabelText(/Reason/), ' Paid by UPI ')
   await userEvent.click(f.getByRole('button', { name: 'Change the plan' }))
-  expect(f.getByRole('alertdialog')).toHaveTextContent('Move Test Motors from Free to Full?')
+  expect(f.getByRole('alertdialog')).toHaveTextContent('Move Test Motors from No plan to Workshop Pro?')
   expect(posts()).toEqual([])
   answers['/admin/garages/g1'] = { ...detail, plan: 'business', status: 'paid' }
   await userEvent.click(f.getByRole('button', { name: 'Yes, change the plan' }))

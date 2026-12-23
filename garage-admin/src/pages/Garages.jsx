@@ -32,7 +32,7 @@ export default function Garages() {
         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr]">
           <Field label="Search"><Input type="search" maxLength={80} placeholder="Garage, owner, city, phone or GSTIN" value={text} onChange={(e) => setText(e.target.value)} /></Field>
           <Field label="Plan"><Select value={plan} onChange={(e) => set('plan', e.target.value)}><option value="">All plans</option>{Object.entries(PLAN).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
-          <Field label="Status"><Select value={status} onChange={(e) => set('status', e.target.value)}><option value="">All</option><option value="trial">On trial</option><option value="paid">Paid plan</option><option value="free">Free, trial over</option></Select></Field>
+          <Field label="Status"><Select value={status} onChange={(e) => set('status', e.target.value)}><option value="">All</option><option value="trial">On trial</option><option value="paid">Paid plan</option><option value="free">No plan, trial over</option></Select></Field>
         </div>
       </Card>
       <Loaded state={s}>

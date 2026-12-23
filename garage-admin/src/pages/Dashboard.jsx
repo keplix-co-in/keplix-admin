@@ -25,7 +25,7 @@ export default function Dashboard() {
                 <Tile label="Garages signed up" value={count(d.total)} note={`${count(d.joinedThisWeek)} joined this week`} to="/garages" />
                 <Tile label="Active in the last 7 days" value={count(d.activeThisWeek)} note="Someone used the app" to="/garages" />
                 <Tile label="On trial" value={count(d.onTrial)} note={`${d.trialsEnding.length === 20 ? '20 or more' : count(d.trialsEnding.length)} end within 7 days`} to="/garages?status=trial" />
-                <Tile label="On a paid plan" value={count(d.paying)} note={`${count(basic.garages)} Basic, ${count(full.garages)} Full`} to="/garages?status=paid" />
+                <Tile label="On a paid plan" value={count(d.paying)} note={`${count(basic.garages)} Starter, ${count(full.garages)} Pro`} to="/garages?status=paid" />
                 <Tile label="Paid plans at list price" value={rupees(d.listValuePaise)} note="Per month. Not money received" to="/plans" />
               </div>
               <Card title="Garages signed up, last 8 weeks"><SignupsChart weeks={d.signups} /></Card>

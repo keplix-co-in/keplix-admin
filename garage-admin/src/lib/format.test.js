@@ -14,7 +14,7 @@ test('days are counted in Indian time, not UTC', () => {
 })
 
 test('the change is written with the plan names garages see', () => {
-  expect(changeText({ action: 'platform.plan', before: { plan: 'starter' }, after: { plan: 'business' } })).toBe('Basic to Full')
+  expect(changeText({ action: 'platform.plan', before: { plan: 'starter' }, after: { plan: 'business' } })).toBe('Workshop Starter to Workshop Pro')
 })
 
 test('a CSV cell can never run as a formula, and quotes are escaped', () => {

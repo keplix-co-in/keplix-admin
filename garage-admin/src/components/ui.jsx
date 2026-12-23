@@ -24,7 +24,7 @@ export const Pill = ({ tone = 'grey', children }) => <span className={`inline-bl
 export function StatusPill({ garage: g }) {
   if (g.status === 'paid') return <Pill tone="good">Paid plan</Pill>
   if (g.status === 'trial') return <Pill tone={g.trialDaysLeft <= 7 ? 'warn' : 'info'}>On trial</Pill>
-  return <Pill>Free plan</Pill>
+  return <Pill>No plan</Pill>
 }
 
 export const Card = ({ title, action, children, className = '' }) => (

@@ -19,7 +19,7 @@ export function ago(v, now = new Date()) {
   return n < 30 ? `${n} days ago` : date(v)
 }
 
-export const PLAN = { free: 'Free', starter: 'Basic', business: 'Full' }
+export const PLAN = { free: 'No plan', starter: 'Workshop Starter', business: 'Workshop Pro' }
 export const MODULE = { work: 'Work', finance: 'Finance', stock: 'Stock', grow: 'Grow', reports: 'Reports', attendance: 'Attendance', payroll: 'Salaries' }
 export const ROLE = { founder: 'Founder', finance: 'Finance', support: 'Support' }
 export const ACTION = { 'platform.plan': 'Changed the plan', 'platform.trial': 'Extended the trial' }

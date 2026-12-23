@@ -6,7 +6,7 @@ import { api } from '../lib/api'
 import { ACTION, ago, changeText, count, date, dateTime, MODULE, PLAN, plural, ROLE, rupees } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
 
-const PRICE = { free: 0, starter: 49900, business: 99900 }
+const PRICE = { free: 0, starter: 99900, business: 249900 }
 const GST = { regular: 'Regular', composition: 'Composition', unregistered: 'Not registered' }
 
 const Facts = ({ rows }) => (
@@ -104,7 +104,7 @@ export default function GarageDetail() {
           <div className="flex min-w-0 flex-col gap-4">
             <Card title="Profile"><Facts rows={[['Owner', g.owner?.name ?? 'Not given'], ['Owner phone', g.owner?.phone ?? 'Not given'], ['Garage phone', g.phone || 'Not given'], ['City', g.city || 'Not given'], ['GST', GST[g.gstType] ?? g.gstType ?? 'Not given'], ['GSTIN', g.gstin || 'Not given']]} /></Card>
             <Card title="Plan"><Facts rows={[
-              ['Plan', PLAN[g.plan]], ['List price', g.plan === 'free' ? 'Free' : `${rupees(PRICE[g.plan])} a month`],
+              ['Plan', PLAN[g.plan]], ['List price', g.plan === 'free' ? 'None' : `${rupees(PRICE[g.plan])} a month`],
               ...(g.status === 'paid' ? [] : [[g.status === 'trial' ? 'Trial ends' : 'Trial ended', `${date(g.trialEndsAt)}${g.status === 'trial' ? ` (${plural(g.trialDaysLeft, 'day')} left)` : ''}`]]),
               ['Parts of the app', g.modules.map((m) => MODULE[m] ?? m).join(', ')],
             ]} /></Card>
