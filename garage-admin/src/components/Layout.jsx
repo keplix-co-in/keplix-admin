@@ -18,11 +18,11 @@ const LINKS = [
   ['dashboard', '/', 'Dashboard', 'garages.read'],
   ['garages', '/garages', 'Garages', 'garages.read'],
   ['plans', '/plans', 'Plans', 'garages.read'],
+  ['payments', '/payments', 'Plan payments', 'payments.read'],
   ['team', '/team', 'KEPLIX team', 'team.read'],
   ['audit', '/audit', 'Audit log', 'audit.read'],
 ]
 const LATER = [
-  ['payments', '/payments', 'Subscription payments'],
   ['support', '/support', 'Support'],
   ['announcements', '/announcements', 'Announcements'],
   ['settings', '/settings', 'Platform settings'],

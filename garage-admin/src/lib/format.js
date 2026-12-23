@@ -22,7 +22,7 @@ export function ago(v, now = new Date()) {
 export const PLAN = { free: 'No plan', starter: 'Workshop Starter', business: 'Workshop Pro' }
 export const MODULE = { work: 'Work', finance: 'Finance', stock: 'Stock', grow: 'Grow', reports: 'Reports', attendance: 'Attendance', payroll: 'Salaries' }
 export const ROLE = { founder: 'Founder', finance: 'Finance', support: 'Support' }
-export const ACTION = { 'platform.plan': 'Changed the plan', 'platform.trial': 'Extended the trial' }
+export const ACTION = { 'platform.plan': 'Changed the plan', 'platform.trial': 'Extended the trial', 'platform.payment': 'Approved a payment', 'platform.payment_refused': 'Refused a payment', 'platform.payment_refund': 'Recorded a refund', 'platform.refund_declined': 'Declined a refund' }
 
 /** What a row of the audit log changed, in words. */
 export function changeText(log) {
@@ -30,6 +30,14 @@ export function changeText(log) {
   const a = log.after ?? {}
   if (log.action === 'platform.plan') return `${PLAN[b.plan] ?? b.plan} to ${PLAN[a.plan] ?? a.plan}`
   if (log.action === 'platform.trial') return `Trial end moved from ${date(b.trialEndsAt)} to ${date(a.trialEndsAt)}`
+  if (log.action?.startsWith('platform.payment') || log.action === 'platform.refund_declined') {
+    return [
+      a.amountPaise != null && rupees(a.amountPaise),
+      a.utr && `UTR ${a.utr}`,
+      a.ref && `reference ${a.ref}`,
+      a.planEndsAt && `${PLAN[a.plan] ?? 'Plan'} until ${date(a.planEndsAt)}`,
+    ].filter(Boolean).join(', ')
+  }
   return ''
 }
 

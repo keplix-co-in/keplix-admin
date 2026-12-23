@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCan } from '../auth/context'
-import { Button, Card, Field, Input, Loaded, Notice, Page, Pill, Select, StatusPill, Table, Textarea } from '../components/ui'
+import ActionForm from '../components/ActionForm'
+import { Card, Field, Input, Loaded, Notice, Page, Pill, Select, StatusPill, Table } from '../components/ui'
 import { api } from '../lib/api'
 import { ACTION, ago, changeText, count, date, dateTime, MODULE, PLAN, plural, ROLE, rupees } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
@@ -14,45 +15,6 @@ const Facts = ({ rows }) => (
     {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-t border-inner py-2.5 first:border-0"><dt className="text-ink2">{k}</dt><dd className="min-w-0 text-right font-semibold break-words">{v}</dd></div>)}
   </dl>
 )
-
-/** Fill in, check the sentence, confirm. The server refuses it if the garage changed since this page was loaded. */
-function ActionForm({ title, ready, sentence, button, send, onDone, children }) {
-  const [reason, setReason] = useState('')
-  const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const ok = ready && reason.trim().length >= 3
-  const go = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      await send(reason.trim())
-      setReason('')
-      onDone()
-    } catch (e) {
-      setError(e.message)
-      if (e.code === 'CHANGED' || e.code === 'SAME_PLAN' || e.code === 'ON_PAID_PLAN') onDone(true)
-    }
-    setAsking(false)
-    setBusy(false)
-  }
-  return (
-    <form className="flex flex-col gap-3 border-t border-inner pt-4 first:border-0 first:pt-0" onSubmit={(e) => { e.preventDefault(); setAsking(true) }}>
-      <h3 className="font-semibold">{title}</h3>
-      <fieldset disabled={asking} className="flex flex-col gap-3">
-        {children}
-        <Field label="Reason (kept in the audit log)"><Textarea rows={2} required minLength={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-      </fieldset>
-      {error && <Notice tone="bad">{error}</Notice>}
-      {!asking ? <Button type="submit" kind="plain" disabled={!ok} className="self-start">{button}</Button> : (
-        <div role="alertdialog" aria-label={title} className="flex flex-col gap-3 rounded-[10px] bg-page p-3.5">
-          <p className="text-sm font-semibold">{sentence}</p>
-          <div className="flex flex-wrap gap-2"><Button onClick={go} busy={busy} autoFocus>Yes, {button.toLowerCase()}</Button><Button kind="plain" disabled={busy} onClick={() => setAsking(false)}>Go back</Button></div>
-        </div>
-      )}
-    </form>
-  )
-}
 
 function Actions({ g, onDone }) {
   const canTrial = useCan('trial.extend') && g.status !== 'paid'
@@ -72,7 +34,7 @@ function Actions({ g, onDone }) {
       )}
       {canPlan && (
         <ActionForm title="Change the plan" button="Change the plan" ready={!!plan && plan !== g.plan} onDone={(failed) => { setPlan(''); onDone(failed ? '' : 'The plan was changed.') }}
-          sentence={`Move ${g.name} from ${PLAN[g.plan]} to ${PLAN[plan]}? It works at once, and no payment is taken by this button.`}
+          sentence={`Move ${g.name} from ${PLAN[g.plan]} to ${PLAN[plan]}? It works at once and no payment is taken.${plan === 'free' ? '' : ' It has no end date: it stays until you change it.'}`}
           send={(reason) => api(`/admin/garages/${encodeURIComponent(g.id)}/plan`, { plan, reason, expected: g.plan })}>
           <Field label="New plan">
             <Select required value={plan} onChange={(e) => setPlan(e.target.value)}>
@@ -106,6 +68,8 @@ export default function GarageDetail() {
             <Card title="Plan"><Facts rows={[
               ['Plan', PLAN[g.plan]], ['List price', g.plan === 'free' ? 'None' : `${rupees(PRICE[g.plan])} a month`],
               ...(g.status === 'paid' ? [] : [[g.status === 'trial' ? 'Trial ends' : 'Trial ended', `${date(g.trialEndsAt)}${g.status === 'trial' ? ` (${plural(g.trialDaysLeft, 'day')} left)` : ''}`]]),
+              ...(g.planEndsAt ? [[new Date(g.planEndsAt) > new Date() ? 'Paid until' : 'Paid plan ended', date(g.planEndsAt)]] : []),
+              ...(g.checkingUntil ? [['Payment being checked', `Open until ${dateTime(g.checkingUntil)}`]] : []),
               ['Parts of the app', g.modules.map((m) => MODULE[m] ?? m).join(', ')],
             ]} /></Card>
             <Card title="Use this month"><Facts rows={[['Job cards', g.status === 'trial' ? `${count(g.usage.jobsThisMonth)} (no limit in the trial)` : of(g.usage.jobsThisMonth, g.usage.jobsIncluded)], ['Bills', count(g.usage.billsThisMonth)], ['Staff logins', of(g.logins, g.loginsIncluded)]]} /></Card>

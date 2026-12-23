@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import SignupsChart from '../components/SignupsChart'
 import { Button, Card, Loaded, Page, Table } from '../components/ui'
+import { useCan } from '../auth/context'
 import { ago, count, date, plural, rupees } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
 
@@ -12,10 +13,19 @@ const Tile = ({ label, value, note, to }) => (
   </Link>
 )
 
+function ToCheck() {
+  const d = useLoad('/admin/payments?view=waiting&page=1').data
+  if (!d?.waiting && !d?.refunds) return null
+  const what = [d.waiting && `${plural(d.waiting, 'plan payment')} to check`, d.refunds && `${plural(d.refunds, 'refund')} asked for`].filter(Boolean).join(', ')
+  return <Link to={d.waiting ? '/payments' : '/payments?view=refunds'} className="flex min-h-11 items-center rounded-[10px] bg-[#fdf0c8] px-3.5 py-2.5 text-sm font-semibold text-[#7a4b05] underline underline-offset-2">{what}</Link>
+}
+
 export default function Dashboard() {
+  const seesPayments = useCan('payments.read')
   const s = useLoad('/admin/summary')
   return (
     <Page title="Dashboard" sub="How KEPLIX is doing across all garages." action={<Button kind="plain" onClick={s.reload} busy={s.loading && !!s.data}>Refresh</Button>}>
+      {seesPayments && <ToCheck />}
       <Loaded state={s}>
         {(d) => {
           const [, basic, full] = d.plans

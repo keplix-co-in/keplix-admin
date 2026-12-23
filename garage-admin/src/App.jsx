@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard'
 import GarageDetail from './pages/GarageDetail'
 import Garages from './pages/Garages'
 import NotReady from './pages/NotReady'
+import Payments from './pages/Payments'
 import Plans from './pages/Plans'
 import Team from './pages/Team'
 
@@ -27,9 +28,10 @@ export default function App() {
         <Route path="garages" element={<Garages />} />
         <Route path="garages/:id" element={<GarageDetail />} />
         <Route path="plans" element={<Plans />} />
+        <Route path="payments" element={<Only perm="payments.read"><Payments /></Only>} />
         <Route path="team" element={<Only perm="team.read"><Team /></Only>} />
         <Route path="audit" element={<Only perm="audit.read"><Audit /></Only>} />
-        {['payments', 'support', 'announcements', 'settings'].map((p) => <Route key={p} path={p} element={<NotReady page={p} />} />)}
+        {['support', 'announcements', 'settings'].map((p) => <Route key={p} path={p} element={<NotReady page={p} />} />)}
         <Route path="*" element={<Page title="Page not found"><Card><Link to="/" className="inline-flex min-h-11 items-center font-semibold underline">Go to the dashboard</Link></Card></Page>} />
       </Route>
     </Routes>

@@ -9,7 +9,7 @@ import App from './App'
 import { AuthContext } from './auth/context'
 import { api } from './lib/api'
 
-const PERMS = { founder: ['garages.read', 'trial.extend', 'plan.change', 'audit.read', 'team.read'], finance: ['garages.read', 'audit.read'], support: ['garages.read', 'trial.extend'] }
+const PERMS = { founder: ['garages.read', 'trial.extend', 'plan.change', 'audit.read', 'team.read', 'payments.read', 'payments.review'], finance: ['garages.read', 'audit.read', 'payments.read'], support: ['garages.read', 'trial.extend'] }
 const garage = { id: 'g1', name: 'Test Motors', city: 'Pune', plan: 'free', trialEndsAt: '2026-12-30T00:00:00.000Z', trialDaysLeft: 8, createdAt: '2026-12-01T00:00:00.000Z', status: 'trial', owner: { name: 'Owner One', phone: '6000000000' }, logins: 2, loginsIncluded: 5, lastActiveAt: null }
 const detail = { ...garage, phone: '', gstin: null, gstType: 'unregistered', modules: ['work', 'finance'], usage: { jobsThisMonth: 3, billsThisMonth: 1, jobsIncluded: 40 }, staff: [], history: [] }
 let answers
@@ -96,7 +96,102 @@ test('a failed page says why and can be tried again', async () => {
   expect(await screen.findByText(/Nothing has been changed/)).toBeVisible()
 })
 
-test.each(['payments', 'support', 'announcements', 'settings'])('%s says it is not set up and shows no made-up data', (p) => {
+const payment = { id: 'p1', ref: 'KPXTEST0001', plan: 'starter', basePaise: 99900, gstPaise: 17982, amountPaise: 117882, status: 'pending_check', utr: '123456789012', submittedAt: '2026-12-22T05:00:00.000Z', checkUntil: '2026-12-24T05:00:00.000Z', reviewedAt: null, rejectReason: null, periodFrom: null, periodTo: null, refundStatus: null, refundPaise: null, refundRef: null, refundedAt: null, refundAnswer: null, refundReason: null, refundAskedAt: null, refundNote: null, reviewedBy: null, earlierRejected: 0, garage: { id: 'g1', name: 'Test Motors', gstin: null } }
+const list = (...payments) => ({ total: payments.length, page: 1, pages: 1, waiting: payments.filter((p) => p.status === 'pending_check').length, refunds: payments.filter((p) => p.refundStatus === 'asked').length, month: { receivedPaise: 0, gstPaise: 0, refundedPaise: 0 }, payments })
+const formOf = async (name) => within((await screen.findByRole('heading', { name })).closest('form'))
+
+test('approving needs a yes that names the amount and UTR, then the payment leaves the list', async () => {
+  answers['/admin/payments'] = list(payment)
+  open('/payments')
+  const f = await formOf('The money arrived')
+  await userEvent.click(f.getByRole('button', { name: 'Approve the payment' }))
+  expect(f.getByRole('alertdialog')).toHaveTextContent('1,178.82 with UTR 123456789012')
+  expect(posts()).toEqual([])
+  answers['/admin/payments'] = list()
+  await userEvent.click(f.getByRole('button', { name: 'Yes, approve the payment' }))
+  expect(posts()).toEqual([['/admin/payments/p1/approve', {}]])
+  expect(await screen.findByText('No payment is waiting to be checked.')).toBeVisible()
+  expect(screen.getByText('The payment was approved and the plan is on.')).toBeVisible()
+})
+
+test('refusing a payment sends the reason', async () => {
+  answers['/admin/payments'] = list({ ...payment, earlierRejected: 1 })
+  open('/payments')
+  const f = await formOf('The money did not arrive')
+  expect(screen.getByText(/1 earlier payment from this garage was refused/)).toBeVisible()
+  expect(f.getByRole('button', { name: 'Refuse the payment' })).toBeDisabled()
+  await userEvent.type(f.getByLabelText(/Reason/), 'Not in the bank')
+  await userEvent.click(f.getByRole('button', { name: 'Refuse the payment' }))
+  await userEvent.click(f.getByRole('button', { name: 'Yes, refuse the payment' }))
+  expect(posts()).toEqual([['/admin/payments/p1/reject', { reason: 'Not in the bank' }]])
+})
+
+test('someone else checked it first: the reason stays on the page after the reload', async () => {
+  answers['/admin/payments'] = list(payment)
+  open('/payments')
+  const f = await formOf('The money arrived')
+  await userEvent.click(f.getByRole('button', { name: 'Approve the payment' }))
+  api.mockImplementation(async (path, body) => {
+    if (body) throw Object.assign(new Error('This payment was already checked.'), { status: 409 })
+    return list()
+  })
+  await userEvent.click(f.getByRole('button', { name: 'Yes, approve the payment' }))
+  expect(await screen.findByText('No payment is waiting to be checked.')).toBeVisible()
+  expect(screen.getByText('This payment was already checked.')).toBeVisible()
+})
+
+test('a refund is recorded in paise and never above what was paid', async () => {
+  answers['/admin/payments'] = list({ ...payment, status: 'paid', refundStatus: 'asked', refundReason: 'Wrong plan', refundAskedAt: '2026-12-23T05:00:00.000Z' })
+  open('/payments?view=refunds')
+  const f = await formOf('Record a refund')
+  expect(api).toHaveBeenLastCalledWith('/admin/payments?view=refunds&page=1')
+  const amount = f.getByLabelText(/Amount in rupees/)
+  expect(amount).toHaveValue('1178.82')
+  await userEvent.type(f.getByLabelText(/reference/), 'REF123456')
+  await userEvent.type(f.getByLabelText(/Note/), 'Sent by UPI')
+  await userEvent.clear(amount)
+  await userEvent.type(amount, '1178.83')
+  expect(f.getByRole('button', { name: 'Record the refund' })).toBeDisabled()
+  await userEvent.clear(amount)
+  await userEvent.type(amount, '1178.82')
+  await userEvent.click(f.getByLabelText(/Take back the days/))
+  await userEvent.click(f.getByRole('button', { name: 'Record the refund' }))
+  await userEvent.click(f.getByRole('button', { name: 'Yes, record the refund' }))
+  expect(posts()).toEqual([['/admin/payments/p1/refunded', { amountPaise: 117882, ref: 'REF123456', takeBackDays: false, note: 'Sent by UPI' }]])
+})
+
+test('declining a refund sends the reason', async () => {
+  answers['/admin/payments'] = list({ ...payment, status: 'paid', refundStatus: 'asked', refundReason: 'Wrong plan', refundAskedAt: '2026-12-23T05:00:00.000Z' })
+  open('/payments?view=refunds')
+  const f = await formOf('Do not refund')
+  await userEvent.type(f.getByLabelText(/Reason/), 'Already used')
+  await userEvent.click(f.getByRole('button', { name: 'Decline the refund' }))
+  await userEvent.click(f.getByRole('button', { name: 'Yes, decline the refund' }))
+  expect(posts()).toEqual([['/admin/payments/p1/refund-declined', { reason: 'Already used' }]])
+})
+
+test('finance sees the payments but gets no buttons to change them', async () => {
+  answers['/admin/payments'] = list(payment, { ...payment, id: 'p2', status: 'paid', refundStatus: 'asked', refundReason: 'Wrong plan', refundAskedAt: '2026-12-23T05:00:00.000Z' })
+  open('/payments?view=all', 'finance')
+  expect(await screen.findAllByText('123456789012')).toHaveLength(2)
+  expect(screen.queryByRole('button', { name: /Approve|Refuse|Record|Decline/ })).toBeNull()
+})
+
+test('support cannot open the payments page', async () => {
+  open('/payments', 'support')
+  expect(await screen.findByRole('heading', { name: 'Not for your role' })).toBeVisible()
+  expect(api).not.toHaveBeenCalled()
+  expect(screen.queryByRole('link', { name: 'Plan payments' })).toBeNull()
+})
+
+test('the dashboard points to payments that wait', async () => {
+  answers['/admin/payments'] = list(payment)
+  answers['/admin/summary'] = { total: 1, joinedThisWeek: 0, activeThisWeek: 0, onTrial: 1, paying: 0, listValuePaise: 0, plans: [{ garages: 1 }, { garages: 0 }, { garages: 0 }], signups: [], trialsEnding: [] }
+  open('/')
+  expect(await screen.findByRole('link', { name: '1 plan payment to check' })).toHaveAttribute('href', '/payments')
+})
+
+test.each(['support', 'announcements', 'settings'])('%s says it is not set up and shows no made-up data', (p) => {
   open(`/${p}`)
   expect(screen.getByRole('heading', { name: 'Not set up yet' })).toBeVisible()
   expect(api).not.toHaveBeenCalled()
