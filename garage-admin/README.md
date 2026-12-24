@@ -29,4 +29,4 @@ Add the panel's address to `CORS_ORIGIN` on the server. If the API or Supabase a
 
 ## Not built yet
 
-Subscription payments, support, announcements and platform settings show "Not set up yet": they need new database tables.
+Support, announcements and platform settings show "Not set up yet": they need new database tables.
