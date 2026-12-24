@@ -10,6 +10,19 @@ export const date = (v) => (v ? day.format(new Date(v)) : '')
 export const dateTime = (v) => (v ? full.format(new Date(v)) : '')
 export const plural = (n, one, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`
 
+/** When a garage's access stops, in words. A payment still being checked opens the plan for a short time, before any paid date exists. */
+export function ends(g, now = new Date()) {
+  const later = (v) => !!v && new Date(v) > now
+  if (g.status === 'trial') return `${date(g.trialEndsAt)} (${plural(g.trialDaysLeft, 'day')} left)`
+  if (g.status === 'paid') {
+    if (later(g.planEndsAt)) return date(g.planEndsAt)
+    if (later(g.checkingUntil)) return `${date(g.checkingUntil)} (payment being checked)`
+    return 'No end date'
+  }
+  const last = [g.planEndsAt, g.trialEndsAt].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0]
+  return last ? `Ended ${date(last)}` : 'Ended'
+}
+
 /** "Today", "Yesterday", "5 days ago", then the date. Indian days. */
 export function ago(v, now = new Date()) {
   if (!v) return 'Never'

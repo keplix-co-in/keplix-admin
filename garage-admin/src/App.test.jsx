@@ -196,3 +196,9 @@ test.each(['support', 'announcements', 'settings'])('%s says it is not set up an
   expect(screen.getByRole('heading', { name: 'Not set up yet' })).toBeVisible()
   expect(api).not.toHaveBeenCalled()
 })
+
+test('the garage list shows the end date', async () => {
+  open('/garages')
+  expect(await screen.findByText(/\(8 days left\)/)).toBeVisible()
+  expect(screen.getByRole('columnheader', { name: 'Ends' })).toBeVisible()
+})

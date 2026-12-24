@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Card, Field, Input, Loaded, Page, Select, StatusPill, Table } from '../components/ui'
-import { ago, count, PLAN, plural } from '../lib/format'
+import { ago, count, ends, PLAN, plural } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
 
 export default function Garages() {
@@ -39,7 +39,7 @@ export default function Garages() {
         {(d) => (
           <Card title={plural(d.total, 'garage')}>
             {d.garages.length === 0 ? <p className="text-muted">{filtered ? 'No garage matches. Try fewer words or clear a filter.' : 'No garage has signed up yet.'}</p> : (
-              <Table label="Garages" min={860} columns={[['Garage'], ['Owner'], ['City'], ['Plan'], ['Status'], ['Trial left', true], ['Staff logins', true], ['Last active']]}>
+              <Table label="Garages" min={860} columns={[['Garage'], ['Owner'], ['City'], ['Plan'], ['Status'], ['Ends'], ['Staff logins', true], ['Last active']]}>
                 {d.garages.map((g) => (
                   <tr key={g.id}>
                     <td><Link to={`/garages/${g.id}`} className="font-semibold underline-offset-2 hover:underline">{g.name}</Link></td>
@@ -47,7 +47,7 @@ export default function Garages() {
                     <td>{g.city || 'Not given'}</td>
                     <td>{PLAN[g.plan]}</td>
                     <td><StatusPill garage={g} /></td>
-                    <td className="text-right tabular-nums">{g.status === 'trial' ? plural(g.trialDaysLeft, 'day') : 'None'}</td>
+                    <td className="tabular-nums">{ends(g)}</td>
                     <td className="text-right tabular-nums">{g.loginsIncluded == null ? count(g.logins) : `${g.logins} of ${g.loginsIncluded}`}</td>
                     <td>{ago(g.lastActiveAt)}</td>
                   </tr>

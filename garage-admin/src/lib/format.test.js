@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { ago, changeText, rupees, toCsv } from './format'
+import { ago, changeText, date, ends, rupees, toCsv } from './format'
 
 test('money is shown in rupees with Indian commas', () => {
   expect(rupees(99900)).toBe('₹999')
@@ -25,4 +25,15 @@ test('a payment entry names the amount, UTR, reference and end date', () => {
 
 test('a CSV cell can never run as a formula, and quotes are escaped', () => {
   expect(toCsv([['=1+1', '+9', '-2', '@x', 'a "b"', null]])).toBe(`"'=1+1","'+9","'-2","'@x","a ""b""",""`)
+})
+
+test('the garage list says when each plan ends', () => {
+  const now = new Date('2026-12-24T06:00:00Z')
+  const trial = '2026-12-30T06:00:00Z', later = '2027-01-20T06:00:00Z', past = '2026-12-10T06:00:00Z', soon = '2026-12-26T06:00:00Z'
+  expect(ends({ status: 'trial', trialEndsAt: trial, trialDaysLeft: 1 }, now)).toBe(`${date(trial)} (1 day left)`)
+  expect(ends({ status: 'paid', planEndsAt: later, checkingUntil: soon }, now)).toBe(date(later))
+  expect(ends({ status: 'paid', planEndsAt: past, checkingUntil: soon }, now)).toBe(`${date(soon)} (payment being checked)`)
+  expect(ends({ status: 'paid', planEndsAt: null }, now)).toBe('No end date')
+  expect(ends({ status: 'free', planEndsAt: past, trialEndsAt: '2026-11-01T06:00:00Z' }, now)).toBe(`Ended ${date(past)}`)
+  expect(ends({ status: 'free' }, now)).toBe('Ended')
 })
