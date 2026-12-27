@@ -1,3 +1,9 @@
+# KEPLIX admin
+
+**Since 2026-12-27 a push to `main` publishes the garage panel in `garage-admin/` to admin.keplix.co.in.**
+The old marketplace panel (`src/`) is kept but no longer published. Its last live commit is `e175f64`.
+To bring it back, restore `vercel.json` from that commit. The notes below are about the old panel.
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

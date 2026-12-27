@@ -39,6 +39,10 @@ jobs:
         run: npm run lint
       - name: Test
         run: npm test
+      # vercel.json publishes this panel since 2026-12-27
+      - name: Check the garage panel
+        working-directory: garage-admin
+        run: npm ci && npm run lint && npm test
 
   build-and-deploy:
     needs: test

@@ -47,19 +47,26 @@ describe('vercel.json security headers (O-002)', () => {
     expect(csp['frame-ancestors']).toEqual(["'none'"]);
   });
 
-  it('only lets the app talk to itself and the backend', () => {
-    expect(csp['connect-src']).toEqual([
-      "'self'",
-      'https://keplix-backend-529844482719.asia-south1.run.app',
-      // Supabase Auth (2026-11 migration): sign-in and token refresh.
-      'https://ruvtpvypjgqzfqfdjguz.supabase.co',
-    ]);
+  // Since 2026-12-27 this project publishes the garage panel (garage-admin/), not the old marketplace panel in src/.
+  it('builds the garage panel against the garage server', () => {
+    expect(vercel.installCommand).toBe('npm ci --prefix garage-admin');
+    expect(vercel.outputDirectory).toBe('garage-admin/dist');
+    expect(vercel.buildCommand).toMatch(/npm run build --prefix garage-admin$/);
+    // Vercel refuses a longer build command
+    expect(vercel.buildCommand.length).toBeLessThanOrEqual(256);
+    // set here because the Vercel project still holds the old panel's VITE_* values
+    for (const [, url] of vercel.buildCommand.matchAll(/=(https:\S+)/g)) {
+      expect(csp['connect-src']).toContain(url);
+    }
   });
 
-  it('allows the fonts and images the app actually loads, and nothing broad', () => {
-    expect(csp['style-src']).toContain('https://fonts.googleapis.com');
-    expect(csp['font-src']).toContain('https://fonts.gstatic.com');
-    expect(csp['img-src']).toContain('https://res.cloudinary.com');
+  it('sends the same headers as garage-admin/vercel.json', () => {
+    const own = JSON.parse(readFileSync(path.join(root, 'garage-admin/vercel.json'), 'utf8'));
+    expect(vercel.headers).toEqual(own.headers);
+  });
+
+  it('allows nothing broad', () => {
+    expect(csp['connect-src']).toHaveLength(3);
     for (const sources of Object.values(csp)) {
       expect(sources).not.toContain('*');
       expect(sources).not.toContain('https:');
@@ -70,7 +77,7 @@ describe('vercel.json security headers (O-002)', () => {
   it('sends the other hardening headers', () => {
     expect(allHeaders['x-frame-options']).toBe('DENY');
     expect(allHeaders['x-content-type-options']).toBe('nosniff');
-    expect(allHeaders['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(allHeaders['referrer-policy']).toBe('no-referrer');
     expect(allHeaders['strict-transport-security']).toMatch(/max-age=\d{8,}/);
     expect(allHeaders['permissions-policy']).toMatch(/camera=\(\)/);
   });
