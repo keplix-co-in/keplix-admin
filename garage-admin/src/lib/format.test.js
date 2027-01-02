@@ -19,6 +19,7 @@ test('the change is written with the plan names garages see', () => {
 
 test('a payment entry names the amount, UTR, reference and end date', () => {
   expect(changeText({ action: 'platform.payment', after: { plan: 'starter', planEndsAt: '2027-01-22T06:00:00.000Z', amountPaise: 117882, utr: '123456789012' } })).toMatch(/^₹1,178.82, UTR 123456789012, Workshop Starter until 22 Jan/)
+  expect(changeText({ action: 'platform.payment', after: { amountPaise: 117882, paymentId: 'pay_Test1' } })).toBe('₹1,178.82, Razorpay pay_Test1')
   expect(changeText({ action: 'platform.refund_declined', after: { utr: '123456789012' } })).toBe('UTR 123456789012')
   expect(changeText({ action: 'platform.payment_refund', after: { amountPaise: 100000, ref: 'REF123' } })).toContain('reference REF123')
 })

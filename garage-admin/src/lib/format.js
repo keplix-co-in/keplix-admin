@@ -47,6 +47,7 @@ export function changeText(log) {
     return [
       a.amountPaise != null && rupees(a.amountPaise),
       a.utr && `UTR ${a.utr}`,
+      a.paymentId && `Razorpay ${a.paymentId}`,
       a.ref && `reference ${a.ref}`,
       a.planEndsAt && `${PLAN[a.plan] ?? 'Plan'} until ${date(a.planEndsAt)}`,
     ].filter(Boolean).join(', ')

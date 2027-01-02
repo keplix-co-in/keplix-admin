@@ -18,6 +18,9 @@ function State({ p }) {
   return <Pill tone="warn">To check</Pill>
 }
 
+/** Paid on Razorpay's page: the money is already with Razorpay, so there is no UTR to look for in the bank. */
+const isOnline = (p) => p.method === 'online'
+
 const Fact = ({ label, children }) => <div className="min-w-0"><dt className="text-[13px] text-muted">{label}</dt><dd className="font-semibold break-words">{children}</dd></div>
 
 function RefundForm({ p, post, onDone }) {
@@ -30,9 +33,9 @@ function RefundForm({ p, post, onDone }) {
       ready={paise >= 1 && paise <= p.amountPaise && ref.trim().length >= 6}
       sentence={`Have you already sent ${rupees(paise)} back to ${p.garage.name}? This only records it, it does not send money. ${back ? 'The days this payment gave are taken away.' : 'The garage keeps its days.'}`}
       send={(note) => post('refunded', { amountPaise: paise, ref: ref.trim(), takeBackDays: back, note })}>
-      <p className="text-sm text-ink2">Send the money from your bank or UPI app first, then write it down here.</p>
+      <p className="text-sm text-ink2">{isOnline(p) ? 'Refund this payment in the Razorpay dashboard first, so the money goes back the way it came. Then write it down here.' : 'Send the money from your bank or UPI app first, then write it down here.'}</p>
       <Field label={`Amount in rupees (up to ${rupees(p.amountPaise)})`}><Input inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-      <Field label="Bank or UPI reference of the refund"><Input required minLength={6} maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" /></Field>
+      <Field label={isOnline(p) ? 'Razorpay reference of the refund (starts with rfnd_)' : 'Bank or UPI reference of the refund'}><Input required minLength={6} maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" /></Field>
       <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold"><input type="checkbox" className="size-5" checked={back} onChange={(e) => setBack(e.target.checked)} />Take back the days this payment gave</label>
     </ActionForm>
   )
@@ -44,12 +47,13 @@ function Payment({ p, onDone }) {
   const pending = p.status === 'pending_check'
   const refundable = p.status === 'paid' && p.refundStatus !== 'done'
   const asked = p.refundStatus === 'asked'
+  const online = isOnline(p)
   const refund = <RefundForm p={p} post={post} onDone={onDone} />
   return (
     <Card title={<Link to={`/garages/${p.garage.id}`} className="underline-offset-2 hover:underline">{p.garage.name}</Link>} action={<State p={p} />}>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-        <Fact label={pending ? 'Amount to look for' : 'Amount'}>{rupees(p.amountPaise)}</Fact>
-        <Fact label="UTR"><span className="tabular-nums">{p.utr}</span></Fact>
+        <Fact label={pending && !online ? 'Amount to look for' : 'Amount'}>{rupees(p.amountPaise)}</Fact>
+        <Fact label={online ? 'Razorpay payment' : 'UTR'}><span className="tabular-nums">{online ? p.paymentId : p.utr}</span></Fact>
         <Fact label="Plan">{PLAN[p.plan] ?? p.plan}</Fact>
         <Fact label="Sent">{dateTime(p.submittedAt)}</Fact>
         <Fact label="GST inside the amount">{rupees(p.gstPaise)}</Fact>
@@ -66,12 +70,12 @@ function Payment({ p, onDone }) {
       {p.reviewedBy && <p className="text-[13px] text-muted">Checked by {p.reviewedBy}, {dateTime(p.reviewedAt)}</p>}
       {review && pending && (
         <div className="grid items-start gap-5 border-t border-inner pt-4 md:grid-cols-2 md:[&>form]:border-0 md:[&>form]:pt-0">
-          <ActionForm title="The money arrived" button="Approve the payment" reasonLabel={null} onDone={(failed) => onDone(failed || 'The payment was approved and the plan is on.', !!failed)}
-            sentence={`Did you see ${rupees(p.amountPaise)} with UTR ${p.utr} in the KEPLIX bank account? ${p.garage.name} gets one month of ${PLAN[p.plan]}.`} send={() => post('approve')}>
-            <p className="text-sm text-ink2">Find this UTR and this exact amount in your bank app first.</p>
+          <ActionForm title={online ? 'Start the plan' : 'The money arrived'} button="Approve the payment" reasonLabel={null} onDone={(failed) => onDone(failed || 'The payment was approved and the plan is on.', !!failed)}
+            sentence={`${online ? `Does the Razorpay dashboard show payment ${p.paymentId} of ${rupees(p.amountPaise)} as captured and not refunded?` : `Did you see ${rupees(p.amountPaise)} with UTR ${p.utr} in the KEPLIX bank account?`} ${p.garage.name} gets one month of ${PLAN[p.plan]}.`} send={() => post('approve')}>
+            <p className="text-sm text-ink2">{online ? 'This payment came through Razorpay but could not start the plan by itself. Find it in the Razorpay dashboard first.' : 'Find this UTR and this exact amount in your bank app first.'}</p>
           </ActionForm>
-          <ActionForm title="The money did not arrive" button="Refuse the payment" reasonLabel="Reason (the garage sees this)" onDone={(failed) => onDone(failed || 'The payment was refused.', !!failed)}
-            sentence={`Refuse this payment from ${p.garage.name}? The garage is told, and the plan stops being open while checking.`} send={(reason) => post('reject', { reason })} />
+          <ActionForm title={online ? 'Do not start the plan' : 'The money did not arrive'} button="Refuse the payment" reasonLabel="Reason (the garage sees this)" onDone={(failed) => onDone(failed || 'The payment was refused.', !!failed)}
+            sentence={`Refuse this payment from ${p.garage.name}? ${online ? 'Refund it in the Razorpay dashboard first. ' : ''}The garage is told, and the plan stops being open while checking.`} send={(reason) => post('reject', { reason })} />
         </div>
       )}
       {review && refundable && asked && (
@@ -101,7 +105,7 @@ export default function Payments() {
   }
   const n = { waiting: s.data?.waiting, refunds: s.data?.refunds }
   return (
-    <Page title="Plan payments" sub="Garages pay KEPLIX by UPI and send the UTR. Match it with the bank, then approve." action={<Button kind="plain" onClick={s.reload} busy={s.loading && !!s.data}>Refresh</Button>}>
+    <Page title="Plan payments" sub="Razorpay payments start the plan by themselves. Check the ones waiting here: match a UTR with the bank, or a Razorpay payment with its dashboard." action={<Button kind="plain" onClick={s.reload} busy={s.loading && !!s.data}>Refresh</Button>}>
       <div role="group" aria-label="Which payments" className="flex flex-wrap gap-2">
         {Object.entries(VIEWS).map(([k, label]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => go(k)} className={`min-h-11 rounded-[10px] border px-4 text-sm font-semibold ${view === k ? 'border-ink bg-ink text-white' : 'border-strong bg-white hover:bg-page'}`}>{label}{n[k] ? ` (${count(n[k])})` : ''}</button>)}
       </div>

@@ -114,6 +114,28 @@ test('approving needs a yes that names the amount and UTR, then the payment leav
   expect(screen.getByText('The payment was approved and the plan is on.')).toBeVisible()
 })
 
+test('a held Razorpay payment is matched in the Razorpay dashboard, not by UTR', async () => {
+  answers['/admin/payments'] = list({ ...payment, method: 'online', utr: null, paymentId: 'pay_Test1' })
+  open('/payments')
+  const f = await formOf('Start the plan')
+  expect(screen.getByText('Razorpay payment')).toBeVisible()
+  expect(screen.queryByText('UTR')).toBeNull()
+  await userEvent.click(f.getByRole('button', { name: 'Approve the payment' }))
+  expect(f.getByRole('alertdialog')).toHaveTextContent('payment pay_Test1 of ₹1,178.82 as captured')
+  const no = await formOf('Do not start the plan')
+  await userEvent.type(no.getByLabelText(/Reason/), 'Paid twice')
+  await userEvent.click(no.getByRole('button', { name: 'Refuse the payment' }))
+  expect(no.getByRole('alertdialog')).toHaveTextContent('Refund it in the Razorpay dashboard first')
+})
+
+test('a Razorpay refund asks for the Razorpay reference', async () => {
+  answers['/admin/payments'] = list({ ...payment, method: 'online', utr: null, paymentId: 'pay_Test1', status: 'paid', refundStatus: 'asked', refundReason: 'Wrong plan', refundAskedAt: '2026-12-23T05:00:00.000Z' })
+  open('/payments?view=refunds')
+  const f = await formOf('Record a refund')
+  expect(f.getByLabelText(/Razorpay reference of the refund/)).toBeVisible()
+  expect(f.getByText(/Refund this payment in the Razorpay dashboard first/)).toBeVisible()
+})
+
 test('refusing a payment sends the reason', async () => {
   answers['/admin/payments'] = list({ ...payment, earlierRejected: 1 })
   open('/payments')
